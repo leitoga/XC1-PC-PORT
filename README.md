@@ -49,14 +49,14 @@ This is a native **Linux x86_64** port of *Xenoblade Chronicles: Definitive Edit
 
 - **This repository:** installer, recompilation tools, scripts, configuration and artwork.
 - **Not included:** shaders, translated game text, built binaries and anything else taken from the game.
-- **AppImage builds:** `Xenoblade1-Switch2-Port-x86_64.AppImage` additionally bundles 11,827 shaders translated from the game. They are derived from the game and belong to its owners. They do not contain the game itself, and **you still need your own dump**.
+- **AppImage builds ([Releases](https://github.com/leitoga/XC1-PC-PORT/releases/latest)):** `Xenoblade1-Switch2-Port-x86_64.AppImage` additionally bundles 11,827 shaders translated from the game. They are derived from the game and belong to its owners. They do not contain the game itself, and **you still need your own dump**.
 
 > [!WARNING]
 > **This game cannot be built from this repository alone yet.** The modified runtime source is missing: only its headers are here. It will be added if it is recovered.
 
 ## Install
 
-1. Run `Xenoblade1-Switch2-Port-x86_64.AppImage`.
+1. Download `Xenoblade1-Switch2-Port-x86_64.AppImage` from [Releases](https://github.com/leitoga/XC1-PC-PORT/releases/latest), make it executable (`chmod +x Xenoblade1-Switch2-Port-x86_64.AppImage`) and run it.
 2. Select **your own** `.nup` file or extracted dump folder, the install folder and the game language, then click **Install**.
 3. When the local build finishes, click **Play**.
 
