@@ -345,11 +345,34 @@ document.getElementById("btn-apply-upd").addEventListener("click", async () => {
   await api("/api/update/apply", "POST");
 });
 
+
+async function launchGameAndClose() {
+  const tip = document.getElementById("ftr-tip");
+  tip.textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles: Definitive Edition..." : "Launching Xenoblade Chronicles: Definitive Edition...";
+  try {
+    const res = await api("/api/launch", "POST");
+    if (!res.ok) {
+      tip.textContent = res.error || "Error";
+      return;
+    }
+    if (window.__IS_WINDOWS) {
+      setTimeout(() => { api("/api/shutdown", "POST").catch(() => {}); window.close(); }, 600);
+    }
+  } catch (e) {
+    tip.textContent = String(e);
+  }
+}
+
 // Shortcut button
 document.getElementById("btn-shortcut").addEventListener("click", async () => {
   const res = await api("/api/shortcut", "POST");
   if (res.ok) {
-    document.getElementById("ftr-tip").textContent = `Shortcut created: ${res.path}`;
+    const extra = res.start_menu_path ? ` + ${res.start_menu_path}` : "";
+    document.getElementById("ftr-tip").textContent = (lang === "es")
+      ? `Acceso directo creado: ${res.path}${extra}`
+      : `Shortcut created: ${res.path}${extra}`;
+  } else if (res.error) {
+    document.getElementById("ftr-tip").textContent = res.error;
   }
 });
 
@@ -395,8 +418,7 @@ document.getElementById("btn-primary").addEventListener("click", async () => {
     await api("/api/settings", "POST", currentSettings);
     document.getElementById("ftr-tip").textContent = (lang === "es") ? "Ajustes guardados en controls.ini y nxrt.ini." : "Settings saved to controls.ini & nxrt.ini.";
   } else if (activeTab === "play") {
-    await api("/api/launch", "POST");
-    document.getElementById("ftr-tip").textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles: Definitive Edition..." : "Launching Xenoblade Chronicles: Definitive Edition...";
+    await launchGameAndClose();
   } else {
     const src = document.getElementById("input-source").value.trim();
     const dst = document.getElementById("input-dest").value.trim();
@@ -408,8 +430,7 @@ document.getElementById("btn-primary").addEventListener("click", async () => {
 });
 
 document.getElementById("btn-secondary").addEventListener("click", async () => {
-  await api("/api/launch", "POST");
-  document.getElementById("ftr-tip").textContent = (lang === "es") ? "Lanzando Xenoblade Chronicles: Definitive Edition..." : "Launching Xenoblade Chronicles: Definitive Edition...";
+  await launchGameAndClose();
 });
 
 document.getElementById("btn-cancel").addEventListener("click", () => api("/api/cancel", "POST"));
