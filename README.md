@@ -67,6 +67,15 @@ This is a native **Linux x86_64** port of *Xenoblade Chronicles: Definitive Edit
 - **Disk space:** about 35-45 GB free (extracted dump plus local build).
 - **A legal copy of the game, dumped by you.**
 
+**Python 3.15:** if the install fails while building `lz4` (`Python.h: No such file or directory`), use Python 3.13, as `recomp/requirements.txt` suggests. With `python3.13` installed (for example `brew install python@3.13`), replace the half-built environment, then run the installer again:
+
+```bash
+cd ~/Games/Xenoblade1-Switch2-Port   # or your install folder
+rm -rf .venv
+python3.13 -m venv .venv
+.venv/bin/pip install -r recomp/requirements.txt
+```
+
 ## Controls
 
 - **In-game options:** `ESC`, or `Minus` + `Plus` on a gamepad.
