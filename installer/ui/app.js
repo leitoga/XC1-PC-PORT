@@ -197,6 +197,7 @@ let sourceMode = "nup";
 let forceRebuild = false;
 let currentSettings = {};
 let settingsLoaded = false;
+let uiLangLoaded = false;
 
 async function api(path, method = "GET", body = null) {
   const opts = { method, headers: {} };
@@ -323,7 +324,9 @@ wireToggle("toggle-fps", v => { currentSettings.fps_show = v; });
 // Header buttons
 document.getElementById("btn-lang").addEventListener("click", () => {
   lang = (lang === "es") ? "en" : "es";
+  uiLangLoaded = true;
   applyLang();
+  api("/api/ui_lang", "POST", { lang }).catch(() => {});
 });
 document.getElementById("btn-folder").addEventListener("click", () => api("/api/open_folder", "POST"));
 document.getElementById("btn-close").addEventListener("click", async () => {
@@ -440,6 +443,11 @@ async function poll() {
     const sys = d.system;
     const port = d.port;
     const job = d.job;
+    if (!uiLangLoaded && d.ui_lang) {
+      uiLangLoaded = true;
+      lang = d.ui_lang;
+      applyLang();
+    }
 
     const destInput = document.getElementById("input-dest");
     if (destInput && !destInput.value && port.port_root) destInput.value = port.port_root;

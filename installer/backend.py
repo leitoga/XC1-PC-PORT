@@ -64,6 +64,26 @@ def _load_saved_port_root():
     return None
 
 
+def _load_ui_lang():
+    """The launcher's own EN/ES choice. Kept on disk because the random port gives the page a new origin every launch."""
+    try:
+        v = (_LAUNCHER_CFG_DIR / "ui_lang").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "es"
+    return v if v in ("en", "es") else "es"
+
+
+def _save_ui_lang(v):
+    if v not in ("en", "es"):
+        return False
+    try:
+        _LAUNCHER_CFG_DIR.mkdir(parents=True, exist_ok=True)
+        (_LAUNCHER_CFG_DIR / "ui_lang").write_text(v, encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 def _save_port_root(p: Path):
     try:
         _LAUNCHER_CFG_DIR.mkdir(parents=True, exist_ok=True)
@@ -1969,6 +1989,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "port": port_status(),
                 "job": JOB.snapshot(),
                 "settings": get_quick_settings(),
+                "ui_lang": _load_ui_lang(),
                 "updater": UPDATER.snapshot(),
             })
         if p == "/api/settings":
@@ -2013,6 +2034,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send_json({"ok": True})
         if p == "/api/settings":
             return self._send_json({"ok": True, "settings": save_quick_settings(body)})
+        if p == "/api/ui_lang":
+            return self._send_json({"ok": _save_ui_lang(body.get("lang"))})
         if p == "/api/language":
             return self._send_json({"ok": True, "game_language": save_game_language(body.get("game_language"))})
         if p == "/api/regen_shaders":
