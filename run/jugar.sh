@@ -15,7 +15,9 @@ export XC1_301_BOOTPARAM=1
 export XC1_301_VAMM=1
 export XC1_301_OPUS=1
 export XC1_301_AUDIO=1
-export NXRT_SYSTEM_LANGUAGE=${NXRT_SYSTEM_LANGUAGE:-LatinAmericanSpanish}
+# Language: an explicit environment value wins, then the launcher's choice (nxrt.ini [system]), then English.
+ini_lang=$(awk -F= '/^\[/{s=$0} s=="[system]" && $1 ~ /^[ \t]*language[ \t]*$/ {gsub(/[ \t\r]/,"",$2); print $2; exit}' nxrt.ini 2>/dev/null)
+export NXRT_SYSTEM_LANGUAGE=${NXRT_SYSTEM_LANGUAGE:-${ini_lang:-AmericanEnglish}}
 export NXRT_FS_SAVE_DIR="$PWD/save"
 export NXRT_INI="$PWD/nxrt.ini"
 export NXRT_AUDIO_SINK=${NXRT_AUDIO_SINK:-auto}

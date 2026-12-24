@@ -64,6 +64,26 @@ def _load_saved_port_root():
     return None
 
 
+def _load_ui_lang():
+    """The launcher's own EN/ES choice. Kept on disk because the random port gives the page a new origin every launch."""
+    try:
+        v = (_LAUNCHER_CFG_DIR / "ui_lang").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "es"
+    return v if v in ("en", "es") else "es"
+
+
+def _save_ui_lang(v):
+    if v not in ("en", "es"):
+        return False
+    try:
+        _LAUNCHER_CFG_DIR.mkdir(parents=True, exist_ok=True)
+        (_LAUNCHER_CFG_DIR / "ui_lang").write_text(v, encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 def _save_port_root(p: Path):
     try:
         _LAUNCHER_CFG_DIR.mkdir(parents=True, exist_ok=True)
@@ -862,6 +882,21 @@ def upscaler_to_ini(upscaler):
     return mapping.get(u, ("auto", "auto"))
 
 
+def controls_upscale_mode(up_mode):
+    """controls.ini rejects mode = auto, and the game then falls back to (and saves) factory settings."""
+    if up_mode == "auto":
+        return _detect_hardware_once()["recommended_upscaler"]
+    return up_mode
+
+
+def save_game_language(glang):
+    glang = str(glang or "auto").strip() or "auto"
+    update_ini_keys(PORT_ROOT / "run" / "controls.ini", {"tweaks": {"language": glang}})
+    sys_lang = "" if glang.lower() == "auto" else glang
+    update_ini_keys(PORT_ROOT / "run" / "nxrt.ini", {"system": {"language": sys_lang}})
+    return glang
+
+
 def get_quick_settings():
     ctrl = read_ini_kv(PORT_ROOT / "run" / "controls.ini")
     nxrt = read_ini_kv(PORT_ROOT / "run" / "nxrt.ini")
@@ -876,7 +911,7 @@ def get_quick_settings():
     sharp_raw = nxrt.get("dlss", {}).get("sharpness") or nxrt.get("upscale", {}).get("sharpness") or "0.25"
     preset = (nxrt.get("dlss", {}).get("preset") or "M").strip()
     return {
-        "game_language": (ctrl.get("tweaks", {}).get("language") or nxrt.get("system", {}).get("language") or "auto") or "auto",
+        "game_language": nxrt.get("system", {}).get("language", ctrl.get("tweaks", {}).get("language")) or "auto",
         "out_height": out_h,
         "window_mode": ctrl.get("display", {}).get("window_mode", "borderless"),
         "vsync": ctrl.get("display", {}).get("vsync", "1") in ("1", "true", "on"),
@@ -902,14 +937,11 @@ def save_quick_settings(payload):
     dlss_up, up_mode = upscaler_to_ini(upscaler)
     qual = str(payload.get("dlss_quality", "native") or "native").strip().lower()
     preset = str(payload.get("dlss_preset", "M") or "M").strip()
-    glang = (payload.get("game_language", "auto") or "auto").strip()
+    save_game_language(payload.get("game_language", "auto"))
 
     update_ini_keys(
         PORT_ROOT / "run" / "controls.ini",
         {
-            "tweaks": {
-                "language": glang or "auto",
-            },
             "display": {
                 "window_mode": payload.get("window_mode", "borderless"),
                 "vsync": "1" if payload.get("vsync", True) else "0",
@@ -917,7 +949,7 @@ def save_quick_settings(payload):
                 "anisotropy": aniso,
             },
             "upscale": {
-                "mode": up_mode,
+                "mode": controls_upscale_mode(up_mode),
                 "quality": qual,
                 "sharpness": f"{sharp:.2f}",
             },
@@ -941,10 +973,6 @@ def save_quick_settings(payload):
             "preset": preset,
         },
     }
-    if glang and glang.lower() != "auto":
-        nxrt_up["system"] = {"language": glang}
-    else:
-        nxrt_up["system"] = {"language": ""}
     update_ini_keys(PORT_ROOT / "run" / "nxrt.ini", nxrt_up)
     return get_quick_settings()
 
@@ -1405,7 +1433,7 @@ class InstallJob:
             nxrt_updates["upscale"] = {"mode": up_mode}
             nxrt_updates["dlss"] = {"upscaler": dlss_up}
             update_ini_keys(PORT_ROOT / "run" / "nxrt.ini", nxrt_updates)
-            update_ini_keys(PORT_ROOT / "run" / "controls.ini", {"upscale": {"mode": up_mode}})
+            update_ini_keys(PORT_ROOT / "run" / "controls.ini", {"upscale": {"mode": controls_upscale_mode(up_mode)}})
             self.log(f"Configured upscaler: {normalize_upscaler(upscaler)}")
             # Performance profile (additive): "auto" applies the APU profile ONLY on an integrated GPU, once per install
             # (marker [perf] profile in nxrt.ini); "apu" forces it; "dedicated" writes nothing. Dedicated GPUs keep the shipped defaults.
@@ -1452,9 +1480,7 @@ class InstallJob:
                     },
                 )
             if game_language:
-                update_ini_keys(PORT_ROOT / "run" / "controls.ini", {"tweaks": {"language": game_language}})
-                sys_lang = "" if game_language.lower() == "auto" else game_language
-                update_ini_keys(PORT_ROOT / "run" / "nxrt.ini", {"system": {"language": sys_lang}})
+                save_game_language(game_language)
                 self.log(f"Configured game language: {game_language}")
             if os.name == "nt":
                 hw_now = _detect_hardware_once()
@@ -1963,6 +1989,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "port": port_status(),
                 "job": JOB.snapshot(),
                 "settings": get_quick_settings(),
+                "ui_lang": _load_ui_lang(),
                 "updater": UPDATER.snapshot(),
             })
         if p == "/api/settings":
@@ -2007,6 +2034,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send_json({"ok": True})
         if p == "/api/settings":
             return self._send_json({"ok": True, "settings": save_quick_settings(body)})
+        if p == "/api/ui_lang":
+            return self._send_json({"ok": _save_ui_lang(body.get("lang"))})
+        if p == "/api/language":
+            return self._send_json({"ok": True, "game_language": save_game_language(body.get("game_language"))})
         if p == "/api/regen_shaders":
             res = regenerate_shaders()
             return self._send_json(res, 200 if res.get("ok") else 409)
