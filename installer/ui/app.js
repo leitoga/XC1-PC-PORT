@@ -547,12 +547,15 @@ async function poll() {
 }
 
 // Sync Game Language dropdown between Install and Quick Settings tabs
-document.getElementById("sel-glang-install").addEventListener("change", e => {
-  document.getElementById("sel-glang").value = e.target.value;
-});
-document.getElementById("sel-glang").addEventListener("change", e => {
-  document.getElementById("sel-glang-install").value = e.target.value;
-});
+// The language is saved as soon as it is picked, so it survives closing the launcher without pressing Save.
+function onGameLanguageChange(value) {
+  document.getElementById("sel-glang").value = value;
+  document.getElementById("sel-glang-install").value = value;
+  currentSettings.game_language = value;
+  api("/api/language", "POST", { game_language: value }).catch(() => {});
+}
+document.getElementById("sel-glang-install").addEventListener("change", e => onGameLanguageChange(e.target.value));
+document.getElementById("sel-glang").addEventListener("change", e => onGameLanguageChange(e.target.value));
 
 function updateUpscalerRows(upVal, vendor) {
   const showPreset = (upVal === "dlss") || (upVal === "auto" && vendor !== "amd" && vendor !== "intel");
